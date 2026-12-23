@@ -1,19 +1,27 @@
 # darkbot-baselines
 
-Lightweight OpenPI-style WebSocket + `msgpack` servers connecting external research models to [`DarkbotManipulation/darkbot_manipulation`](https://github.com/DarkbotManipulation/darkbot_manipulation) without adding heavy ML dependencies to the platform repo.
+Self-contained WebSocket + `msgpack` baseline servers for [`DarkbotManipulation/darkbot_manipulation`](https://github.com/DarkbotManipulation/darkbot_manipulation).
+Zero hardcoded paths, zero external repo checkouts required.
 
-## Servers
+## Quick start
 
-### 1. `idp3_server/server.py` (Continuous control policy, port `8010`)
-- Wraps an **iDP3 (Improved 3D Diffusion Policy)** checkpoint from `darkbot-grasp-eval`.
-- Fuses calibrated `head` + `left_wrist` depth & masks into the `head` optical frame via `pick.vision.cloud`.
-- Maps predicted 10D delta-TCP + gripper actions to 21D joint + gripper targets using `pick.kinematics.Chain`.
-- Run with `python -m manipulation.policy_runner --policy-ws ws://127.0.0.1:8010 ...`
+```bash
+git clone https://github.com/nmaxo/darkbot-baselines.git
+cd darkbot-baselines
+./download_weights.sh   # fetches iDP3 + GraspGenX checkpoints from GitHub Release v0.1
+```
 
-### 2. `graspgenx_server/server.py` (`RemoteGraspModel`, port `8020`)
-- Wraps **GraspGenX** CPU sampler (`sweep_volume_v2`, 0 MB VRAM).
-- Implements the `RemoteGraspModel` WebSocket + `msgpack` contract (`object_pcd` in `base_link` → `grasps` `(K, 4, 4)` + `scores`).
-- Enable in `models.yaml` (`remote_grasp_models.graspgenx`) and `warehouse_isaac.yaml` (`grasp_strategies: [graspgenx]`) with zero edits to `darkbot_manipulation` core.
+### 1. iDP3 Diffusion Policy server (`:8010`)
+```bash
+python3 -m venv .venv_idp3 && source .venv_idp3/bin/activate
+pip install -r idp3_server/requirements.txt
+python idp3_server/server.py --port 8010 --device cuda
+```
 
-## Note on weights & environments
-Model weights and upstream repos (`darkbot-grasp-eval`, `GraspGenX`) are **not** stored in this repository. Adjust paths (`CKPT`, `URDF`, `GGX_DIR`) at the top of each `server.py` to match your local setup.
+### 2. GraspGenX `RemoteGraspModel` server (`:8020`, CPU-only, 0 MB VRAM)
+```bash
+python3 -m venv .venv_ggx && source .venv_ggx/bin/activate
+pip install -r graspgenx_server/requirements.txt
+python graspgenx_server/server.py --port 8020 --front-deg 35
+```
+Connect from `darkbot_manipulation` via `models.yaml` (`remote_grasp_models.graspgenx.url: ws://127.0.0.1:8020`) and `warehouse_isaac.yaml` (`grasp_strategies: [graspgenx]`).
