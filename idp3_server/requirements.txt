@@ -1,0 +1,5 @@
+numpy
+msgpack
+websockets>=12.0
+torch
+scipy
